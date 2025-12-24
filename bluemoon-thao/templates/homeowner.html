@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>Cổng thông tin cư dân</title>
+    <script src="https://js.stripe.com/v3/"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .welcome-info {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 50px;
+            display: inline-block;
+            margin-top: 10px;
+            font-weight: 500;
+        }
+
+        .nav-tabs {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            padding: 10px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        .nav-tab {
+            padding: 15px 30px;
+            margin: 0 5px;
+            background: transparent;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            color: #666;
+        }
+
+        .nav-tab.active {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .nav-tab:hover:not(.active) {
+            background: rgba(102, 126, 234, 0.1);
+            transform: translateY(-1px);
+        }
+
+        .content-section {
+            display: none;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            animation: fadeIn 0.5s ease;
+        }
+
+        .content-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .payment-method.active {
+            border: 2px solid #28a745;
+            background-color: #e6ffe6;
+            cursor: pointer;
+            }
+        .payment-method {
+            cursor: pointer;
+            padding: 10px;
+            border: 1px solid #ccc;
+            margin-bottom: 5px;
+            border-radius: 4px;
+            }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+            border: 1px solid #e1e8ed;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        .card h3 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .fee-item {
+    display: grid;
+    grid-template-columns: 1fr auto auto;  /* Tên | Số tiền | Trạng thái */
+    align-items: center;
+    gap: 15px;
+    padding: 15px 0;
+    border-bottom: 1px solid #eee;
+}
+
+.fee-item:last-child {
+    border-bottom: none;
+}
+
+.fee-name {
+    font-weight: 500;
+    color: #2c3e50;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fee-amount {
+    font-weight: 600;
+    color: #e74c3c;
+    font-size: 1.1rem;
+    text-align: right;
+}
+
+.fee-status {
+    padding: 5px 15px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+
+        .status-paid {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-unpaid {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #2c3e50;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e1e8ed;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+            background: white;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-success {
+            background: linear-gradient(45deg, #56ab2f, #a8e6cf);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(86, 171, 47, 0.3);
+        }
+
+        .btn-danger {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a24);
+            color: white;
+        }
+
+        .payment-methods {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .payment-method {
+            background: white;
+            border: 2px solid #e1e8ed;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .payment-method:hover {
+            border-color: #667eea;
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        .payment-method.selected {
+            border-color: #667eea;
+            background: linear-gradient(45deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+        }
+
+        .request-history {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .request-item {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+        }
+
+        .request-date {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .request-type {
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+        }
+
+        .modal-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .close {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 30px;
+            cursor: pointer;
+            color: #666;
+        }
+
+        .close:hover {
+            color: #333;
+        }
+
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .logout-link {
+            color: white;
+            margin-left: 5px;
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+
+        .logout-link:hover {
+            color: black; /* Khi di chuột vào sẽ đổi thành đen */
+        }
+        .fee-amount {
+            display: inline-block;
+            width: 120px; /* hoặc tùy chỉnh theo chiều rộng mong muốn */
+            text-align: right;
+        }
+
+                #feeSelect {
+            width: 100%;
+            padding: 15px 20px;
+            font-size: 16px;
+            border: 2px solid #e1e5e9;
+            border-radius: 12px;
+            background: white;
+            color: #333;
+            margin-bottom: 25px;
+            transition: all 0.3s ease;
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 15px center;
+            background-size: 20px;
+            cursor: pointer;
+        }
+
+        #feeSelect:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            transform: translateY(-2px);
+        }
+
+        #feeSelect:hover {
+            border-color: #667eea;
+            transform: translateY(-1px);
+        }
+
+        #feeSelect option {
+            padding: 10px;
+            font-size: 16px;
+            color: #333;
+            background: white;
+        }
+
+        #feeSelect option:first-child {
+            color: #999;
+        }
+        .payment-button {
+            width: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 18px 30px;
+            font-size: 18px;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .payment-button:before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .payment-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .payment-button:hover:before {
+            left: 100%;
+        }
+
+        .payment-button:active {
+            transform: translateY(-1px);
+        }
+
+        .payment-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        @media (max-width: 768px) {
+            .nav-tabs {
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .nav-tab {
+                margin: 0;
+            }
+
+            .fee-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .payment-methods {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .container {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏠 Cổng thông tin cư dân</h1>
+            <div class="welcome-info">
+                Xin chào, <strong id="residentName">{{ fullname }}</strong> - Căn hộ: <strong id="apartmentNumber">{{ apartment_number }}</strong>
+                <a href="{% url 'logout' %}" class="logout-link" onclick="return confirmLogout()">🚪 Đăng xuất</a>
+            </div>
+        </div>
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="showSection('fees')">📊 Theo dõi phí</button>
+            <button class="nav-tab" onclick="showSection('payment')">💳 Đóng phí</button>
+            <button class="nav-tab" onclick="showSection('requests')">📝 Gửi yêu cầu</button>
+            <button class="nav-tab" onclick="showSection('history')">📋 Lịch sử</button>
+        </div>
+
+        <div class="tab-content">
+
+<div id="fees" class="content-section active">
+        <div class="fee-grid">
+            <div class="card">
+                <h3>📈 Tổng quan</h3>
+                <div class="fee-item">
+                    <span class="fee-name">Tổng phí tháng này</span>
+                    <span class="fee-amount">${{ total_fee|floatformat:0 }}</span>
+                </div>
+                <div class="fee-item">
+                    <span class="fee-name">Đã thanh toán</span>
+                    <span class="fee-amount" style="color: #27ae60;">${{ paid_total|floatformat:0 }}</span>
+                </div>
+                <div class="fee-item">
+                    <span class="fee-name">Còn phải trả</span>
+                    <span class="fee-amount">${{ unpaid_total|floatformat:0 }}</span>
+                </div>
+                <div class="fee-item">
+                    <span class="fee-name">Hạn thanh toán phí gần nhất</span>
+                    <span class="fee-amount" style="color: #f39c12;">{{ due_date|date:"d/m/Y" }}</span>
+                </div>
+            </div>
+            <div class="card">
+                <h3>💰 Phí dịch vụ tháng này</h3>
+                {% for fee in fee_status_list %}
+                    <div class="fee-item">
+                        <span class="fee-name">{{ fee.title }}</span>
+                        <span class="fee-amount">{{ fee.amount }}</span>
+                        <span class="fee-status {% if fee.status == 'paid' %}status-paid{% else %}status-unpaid{% endif %}">
+                            {% if fee.status == 'paid' %}Đã thanh toán{% else %}Chưa thanh toán{% endif %}
+                        </span>
+                    </div>
+                {% endfor %}
+
+            </div>
+
+        </div>
+</div>
+
+<div id="payment" class="content-section">
+    <div class="card">
+        <h3>💳 Thanh toán phí</h3>
+        <div class="success-message" id="paymentSuccess"></div>
+        <div class="error-message" id="paymentError"></div>        
+        <div class="form-group">
+            <label>Chọn khoản phí cần thanh toán:</label>
+            <select id="feeSelect">
+                <option value="">-- Chọn khoản phí --</option>
+                {% for fee in fee_status_list %}
+                    {% if fee.status == 'unpaid' %}
+                        <option value="{{ fee.payment_id }}">{{ fee.title }} - ${{ fee.amount|floatformat:0 }}</option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+            <div class="payment-methods">
+            <div class="payment-method" onclick="selectPaymentMethod('card')">🏦 Thanh toán thẻ</div>
+            </div>
+            <br>
+            <button class="payment-button" onclick="processPayment()">Thanh toán ngay</button>
+        </div>
+    </div>
+</div>
+
+<div id="requests" class="content-section">
+  <div class="card">
+    <h3>📝 Gửi yêu cầu</h3>
+    <div class="error-message" id="requestError" style="display:none;"></div>
+    <div class="success-message" id="requestSuccess" style="display:none;"></div>
+
+    <div class="form-group">
+      <label for="requestType">Loại yêu cầu:</label>
+      <select class="form-control" id="requestType" onchange="showRequestForm()">
+        <option value="">-- Chọn loại yêu cầu --</option>
+        <option value="temporary_residence">Đăng ký tạm trú</option>
+        <option value="temporary_absence">Khai báo tạm vắng</option>
+      </select>
+    </div>
+
+    <div id="requestForm" style="display: none;">
+      <div class="form-group">
+        <label for="requestDetails">Mô tả yêu cầu:</label>
+        <textarea class="form-control" id="requestDetails" rows="4" placeholder="Mô tả chi tiết yêu cầu..."></textarea>
+      </div>
+
+      <div id="residencyRequestForm" style="display: none;">
+        <div class="form-group">
+          <label for="fromDate">Từ ngày:</label>
+          <input type="date" class="form-control" id="fromDate">
+        </div>
+        <div class="form-group">
+          <label for="toDate">Đến ngày (nếu có):</label>
+          <input type="date" class="form-control" id="toDate">
+        </div>
+        <div class="form-group">
+          <label for="origin">Nơi đi:</label>
+          <input type="text" class="form-control" id="origin">
+        </div>
+        <div class="form-group">
+          <label for="destination">Nơi đến:</label>
+          <input type="text" class="form-control" id="destination">
+        </div>
+        <div class="form-group">
+          <label for="reason">Lý do:</label>
+          <textarea class="form-control" id="reason" rows="3"></textarea>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" onclick="submitRequest()">📤 Gửi yêu cầu</button>
+    </div>
+  </div>
+</div>
+
+
+  <div id="history" class="content-section">
+  <div class="card">
+    <h3>📋 Lịch sử yêu cầu</h3>
+    <div class="request-history">
+      {% for req in request_history %}
+      <div class="request-item">
+        <div class="request-date">{{ req.created_at|date:"d/m/Y - H:i" }}</div>
+        <div class="request-type">
+            {% if req.request_type == "temporary_residence" %}
+                Tạm trú
+            {% elif req.request_type == "temporary_absence" %}
+                Tạm vắng
+            {% else %}
+                {{ req.request_type }}
+            {% endif %}
+        </div>
+        <div>
+          Trạng thái:
+          {% if req.status == "approved" %}
+            <span style="color: #27ae60; font-weight: 500;">✅ Đã duyệt</span>
+          {% elif req.status == "pending" %}
+            <span style="color: #f39c12; font-weight: 500;">⏳ Đang xử lý</span>
+          {% elif req.status == "rejected" %}
+            <span style="color: #e74c3c; font-weight: 500;">❌ Bị từ chối</span>
+            <div style="margin-top: 5px; font-size: 0.9rem; color: #666;">
+              Lý do: {{ req.reason }}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+      {% empty %}
+        <p>Chưa có yêu cầu nào.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>💳 Lịch sử thanh toán</h3>
+    <div class="request-history">
+      {% for payment in payment_history %}
+      <div class="request-item">
+        <div class="request-date">{{ payment.paid_at|date:"d/m/Y - H:i" }}</div>
+        <div class="request-type">{{ payment.fee.title }}</div>
+        <div>
+          Số tiền: <span style="color: #27ae60; font-weight: 500;">${{ payment.fee.amount }}</span>
+        </div>
+        <div>Phương thức: {{ payment.get_method_display }}</div>
+      </div>
+      {% empty %}
+        <p>Chưa có thanh toán nào.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+</div>
+        
+    </div>
+
+    <!-- Modal xác nhận thanh toán -->
+    <div id="paymentModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('paymentModal')">&times;</span>
+            <h3>💳 Xác nhận thanh toán</h3>
+            <div id="paymentDetails"></div>
+            <div style="margin-top: 30px; text-align: center;">
+                <button class="btn btn-success" onclick="confirmPayment()">Xác nhận</button>
+                <button class="btn" onclick="closeModal('paymentModal')" style="margin-left: 10px; background: #6c757d; color: white;">Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        
+        let requestData = {};
+
+        function showSection(sectionId) {
+    // Ẩn tất cả section
+    document.querySelectorAll('.content-section').forEach(el => el.classList.remove('active'));
+
+    // Hiện section được chọn
+    const section = document.getElementById(sectionId);
+    if (section) section.classList.add('active');
+
+    // Cập nhật tab
+    document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
+    const tabId = `${sectionId}-tab`;
+    const tab = document.getElementById(tabId);
+    if (tab) tab.classList.add('active');
+}
+
+        
+let selectedMethod = null;
+
+function selectPaymentMethod(method) {
+    selectedMethod = method;
+    const qrContainer = document.getElementById("qrCodeContainer");
+
+    if (method === 'qr') {
+      qrContainer.style.display = 'block';
+    } else {
+      qrContainer.style.display = 'none';
+    }
+
+    document.querySelectorAll('.payment-method').forEach(el => {
+        el.classList.remove('active');
+    });
+
+    const el = document.querySelector(`.payment-method[onclick="selectPaymentMethod('${method}')"]`);
+    if (el) el.classList.add('active');
+}
+
+async function processPayment() {
+    const paymentId = document.getElementById('feeSelect').value;
+    if (!paymentId) {
+        alert('Vui lòng chọn khoản phí cần thanh toán!');
+        return;
+    }
+
+    if (selectedMethod === 'card') {
+        try {
+            const response = await fetch('/create-checkout-session/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken'),
+                },
+                body: JSON.stringify({ payment_id: paymentId })
+            });
+            const data = await response.json();
+            if (data.url) {
+                window.location.href = data.url;
+            } else {
+                alert('Lỗi khi tạo phiên thanh toán.');
+            }
+        } catch (error) {
+            alert('Lỗi khi tạo phiên thanh toán.');
+        }
+    } else if (selectedMethod === 'qr') {
+        alert('Chức năng QR chưa được hỗ trợ.');
+    } else {
+        alert('Vui lòng chọn phương thức thanh toán!');
+    }
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let c of cookies) {
+            const cookie = c.trim();
+            if (cookie.startsWith(name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+function showRequestForm() {
+    const type = document.getElementById("requestType").value;
+    const requestForm = document.getElementById("requestForm");
+    const residencyRequestForm = document.getElementById("residencyRequestForm");
+
+    if (type) {
+      requestForm.style.display = "block";
+      residencyRequestForm.style.display = (type === "temporary_residence" || type === "temporary_absence") ? "block" : "none";
+    } else {
+      requestForm.style.display = "none";
+    }
+  }
+
+  async function submitRequest() {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    const requestType = document.getElementById("requestType").value;
+    const details = document.getElementById("requestDetails").value;
+    const fromDate = document.getElementById("fromDate").value;
+    const toDate = document.getElementById("toDate").value;
+    const origin = document.getElementById("origin").value;
+    const destination = document.getElementById("destination").value;
+    const reason = document.getElementById("reason").value;
+
+    const payload = {
+      request_type: requestType,
+      from_date: fromDate,
+      to_date: toDate || null,
+      origin: origin,
+      destination: destination,
+      reason: reason,
+    };
+
+    try {
+      const response = await fetch("/residency/submit/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        document.getElementById("requestSuccess").innerText = "✅ Yêu cầu đã được gửi thành công.";
+        document.getElementById("requestSuccess").style.display = "block";
+        document.getElementById("requestError").style.display = "none";
+        resetRequestForm();
+      } else {
+        throw new Error(data.error || "Gửi yêu cầu thất bại.");
+      }
+    } catch (error) {
+      document.getElementById("requestError").innerText = "❌ " + error.message;
+      document.getElementById("requestError").style.display = "block";
+      document.getElementById("requestSuccess").style.display = "none";
+    }
+  }
+
+function resetRequestForm() {
+  // Reset loại yêu cầu và ẩn form chính
+  const requestTypeEl = document.getElementById('requestType');
+  if (requestTypeEl) requestTypeEl.value = '';
+
+  const requestFormEl = document.getElementById('requestForm');
+  if (requestFormEl) requestFormEl.style.display = 'none';
+
+  // Danh sách id các input/textarea có thể có
+  const fieldsToClear = [
+    'requestDetails',
+    'fromDate', 'toDate', 'origin', 'destination', 'reason',
+    'fieldChanged',
+  ];
+
+  // Chỉ reset các trường input/textarea nếu chúng tồn tại và đang hiển thị
+  fieldsToClear.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.offsetParent !== null) { // offsetParent !== null nghĩa là element đang hiển thị
+      if ('value' in el) {
+        el.value = '';
+      }
+    }
+  });
+}
+
+        function showMessage(elementId, message) {
+  const element = document.getElementById(elementId);
+  if (!element) {
+    console.warn(`Không tìm thấy phần tử với id = ${elementId}`);
+    return;
+  }
+  element.textContent = message;
+  element.style.display = 'block';
+
+  // Ẩn sau 5 giây
+  setTimeout(() => {
+    element.style.display = 'none';
+  }, 5000);
+}
+
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+
+        // Đóng modal khi click bên ngoài
+        window.onclick = function(event) {
+            const modals = document.querySelectorAll('.modal');
+            modals.forEach(modal => {
+                if (event.target === modal) {
+                    modal.style.display = 'none';
+                }
+            });
+        }
+
+        // Hiệu ứng loading cho các nút
+        function addLoadingEffect(button) {
+            const originalText = button.textContent;
+            button.textContent = '⏳ Đang xử lý...';
+            button.disabled = true;
+            
+            setTimeout(() => {
+                button.textContent = originalText;
+                button.disabled = false;
+            }, 2000);
+        }
+        
+        // Khởi tạo dữ liệu mẫu
+        document.addEventListener('DOMContentLoaded', function() {
+            // Có thể thêm các khởi tạo khác ở đây
+            console.log('Cổng thông tin cư dân đã sẵn sàng!');
+        });
+
+
+        // Thêm hiệu ứng hover cho các card
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('mouseenter', function() {
+                this.style.transform = 'translateY(-5px)';
+            });
+            
+            card.addEventListener('mouseleave', function() {
+                this.style.transform = 'translateY(0)';
+            });
+        });
+        function confirmLogout() {
+    return confirm("Đăng xuất khỏi tài khoản của bạn?");
+}
+
+    
+    </script>
+</body>
+</html>
+        
